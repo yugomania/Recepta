@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Recepta — Receipt Generator</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header class="site-header no-print">
+    <div class="container header-inner">
+      <div>
+        <h1 class="site-title">Recepta</h1>
+        <p class="site-subtitle">Simple customer receipt generator for small businesses (₦)</p>
+      </div>
+      <span class="currency-badge" aria-label="Currency Nigerian Naira">Currency: NGN (₦)</span>
+    </div>
+  </header>
+
+  <main class="container app-layout">
+    <!-- Left Column: Receipt Input Form -->
+    <section class="panel form-panel no-print" aria-labelledby="form-heading">
+      <div class="panel-header">
+        <h2 id="form-heading">Receipt Details</h2>
+        <p class="panel-desc">Fill in your business, customer, and purchase details below.</p>
+      </div>
+
+      <div
+        id="form-error-summary"
+        class="error-summary{% if not server_errors %} is-hidden{% endif %}"
+        role="alert"
+        tabindex="-1"
+      >
+        <p class="error-summary-title">Please fix the following before generating your receipt:</p>
+        <ul id="error-summary-list">
+          {% for msg in server_errors.values() %}
+            <li>{{ msg }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+
+      <form id="receipt-form" method="POST" action="/" aria-labelledby="form-heading">
+        <!-- 1. Business Information -->
+        <fieldset class="form-section">
+          <legend>Business Information</legend>
+
+          <div class="field">
+            <label for="business_name">
+              Business Name <span class="required-mark" aria-hidden="true">*</span>
+            </label>
+            <input
+              type="text"
+              id="business_name"
+              name="business_name"
+              required
+              maxlength="120"
+              autocomplete="organization"
+              placeholder="e.g. Adewale Ventures"
+              value="{{ form_data.get('business_name', '') }}"
+              data-error="business_name-error"
+              aria-invalid="{{ 'true' if 'business_name' in server_errors else 'false' }}"
+            >
+            <div id="business_name-error" class="error-msg">
+              <span role="img" aria-label="Error">⚠</span>
+              {{ server_errors.get('business_name', 'Please enter your business name.') }}
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="business_address">
+              Business Address <span class="required-mark" aria-hidden="true">*</span>
+            </label>
+            <textarea
+              id="business_address"
+              name="business_address"
+              rows="2"
+              required
+              maxlength="250"
+              autocomplete="street-address"
+              placeholder="e.g. 14 Broad Street, Lagos Island, Lagos"
+              data-error="business_address-error"
+              aria-invalid="{{ 'true' if 'business_address' in server_errors else 'false' }}"
+            >{{ form_data.get('business_address', '') }}</textarea>
+            <div id="business_address-error" class="error-msg">
+              <span role="img" aria-label="Error">⚠</span>
+              {{ server_errors.get('business_address', 'Please enter your business address.') }}
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="business_phone">
+                Business Phone <span class="required-mark" aria-hidden="true">*</span>
+              </label>
+              <span id="business_phone-hint" class="hint">Format: 0801 234 5678 or +234 801 234 5678</span>
+              <input
+                type="tel"
+                id="business_phone"
+                name="business_phone"
+                required
+                maxlength="20"
+                pattern="[0-9+\-\s()]{7,20}"
+                autocomplete="tel"
+                inputmode="tel"
+                placeholder="e.g. 0801 234 5678"
+                value="{{ form_data.get('business_phone', '') }}"
+                aria-describedby="business_phone-hint"
+                data-error="business_phone-error"
+                aria-invalid="{{ 'true' if 'business_phone' in server_errors else 'false' }}"
+              >
+              <div id="business_phone-error" class="error-msg">
+                <span role="img" aria-label="Error">⚠</span>
+                {{ server_errors.get('business_phone', 'Enter a valid phone number (7 to 20 digits).') }}
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="business_email">Business Email (Optional)</label>
+              <span id="business_email-hint" class="hint">Format: orders@yourbusiness.com</span>
+              <input
+                type="email"
+                id="business_email"
+                name="business_email"
+                maxlength="120"
+                autocomplete="email"
+                autocorrect="off"
+                autocapitalize="none"
+                spellcheck="false"
+                placeholder="e.g. sales@adewale.ng"
+                value="{{ form_data.get('business_email', '') }}"
+                aria-describedby="business_email-hint"
+                data-error="business_email-error"
+                aria-invalid="{{ 'true' if 'business_email' in server_errors else 'false' }}"
+              >
+              <div id="business_email-error" class="error-msg">
+                <span role="img" aria-label="Error">⚠</span>
+                {{ server_errors.get('business_email', 'Enter a valid email address or leave this blank.') }}
+              </div>
+            </div>
+          </div>
+        </fieldset>
+
+        <!-- 2. Customer & Receipt Details -->
+        <fieldset class="form-section">
+          <legend>Customer &amp; Receipt Details</legend>
+
+          <div class="field">
+            <label for="customer_name">
+              Customer Name <span class="required-mark" aria-hidden="true">*</span>
+            </label>
+            <input
+              type="text"
+              id="customer_name"
+              name="customer_name"
+              required
+              maxlength="120"
+              autocomplete="name"
+              placeholder="e.g. Chinedu Okafor"
+              value="{{ form_data.get('customer_name', '') }}"
+              data-error="customer_name-error"
+              aria-invalid="{{ 'true' if 'customer_name' in server_errors else 'false' }}"
+            >
+            <div id="customer_name-error" class="error-msg">
+              <span role="img" aria-label="Error">⚠</span>
+              {{ server_errors.get('customer_name', 'Please enter the customer name.') }}
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="receipt_date">
+                Receipt Date <span class="required-mark" aria-hidden="true">*</span>
+              </label>
+              <input
+                type="date"
+                id="receipt_date"
+                name="receipt_date"
+                required
+                value="{{ default_date }}"
+                data-error="receipt_date-error"
+                aria-invalid="{{ 'true' if 'receipt_date' in server_errors else 'false' }}"
+              >
+              <div id="receipt_date-error" class="error-msg">
+                <span role="img" aria-label="Error">⚠</span>
+                {{ server_errors.get('receipt_date', 'Please choose a valid receipt date.') }}
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="receipt_number">Receipt Number (Auto-generated)</label>
+              <div class="input-with-btn">
+                <input
+                  type="text"
+                  id="receipt_number"
+                  name="receipt_number"
+                  readonly
+                  value="{{ receipt_number }}"
+                  aria-describedby="receipt_number-hint"
+                >
+                <button type="button" id="new-number-btn" class="btn btn-secondary btn-compact">
+                  New
+                </button>
+              </div>
+              <span id="receipt_number-hint" class="hint">Generated automatically by the server.</span>
+            </div>
+          </div>
+        </fieldset>
+
+        <!-- 3. Items and Purchases -->
+        <fieldset class="form-section">
+          <legend>Items &amp; Purchases</legend>
+
+          <div
+            tabindex="0"
+            role="region"
+            aria-labelledby="items-table-caption"
+            class="table-wrapper"
+          >
+            <table class="items-input-table">
+              <caption id="items-table-caption" class="visually-hidden">
+                Line items for this receipt
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Item Description</th>
+                  <th scope="col" class="col-qty">Qty</th>
+                  <th scope="col" class="col-price">Unit Price (₦)</th>
+                  <th scope="col" class="col-amount">Amount (₦)</th>
+                  <th scope="col" class="col-action">Action</th>
+                </tr>
+              </thead>
+              <tbody id="items-tbody">
+                {% set existing_items = form_data.get('items') or [{'description': '', 'quantity': '1', 'unit_price': ''}] %}
+                {% for item in existing_items %}
+                <tr class="item-row">
+                  <td data-label="Description">
+                    <input
+                      type="text"
+                      name="item_description[]"
+                      class="item-desc"
+                      required
+                      maxlength="150"
+                      placeholder="e.g. Rice (50kg bag)"
+                      aria-label="Item description"
+                      value="{{ item.get('description', '') }}"
+                    >
+                  </td>
+                  <td data-label="Qty">
+                    <input
+                      type="number"
+                      name="item_quantity[]"
+                      class="item-qty"
+                      required
+                      min="0.01"
+                      max="1000000"
+                      step="any"
+                      inputmode="decimal"
+                      aria-label="Quantity"
+                      value="{{ item.get('quantity', '1') }}"
+                    >
+                  </td>
+                  <td data-label="Unit Price (₦)">
+                    <input
+                      type="number"
+                      name="item_unit_price[]"
+                      class="item-price"
+                      required
+                      min="0"
+                      max="1000000000"
+                      step="0.01"
+                      inputmode="decimal"
+                      placeholder="0.00"
+                      aria-label="Unit price in Naira"
+                      value="{{ item.get('unit_price', '') }}"
+                    >
+                  </td>
+                  <td data-label="Amount (₦)" class="cell-amount">
+                    <output class="row-amount">₦0.00</output>
+                  </td>
+                  <td data-label="Action" class="cell-action">
+                    <button type="button" class="btn btn-danger-outline btn-compact remove-item-btn">
+                      Remove
+                    </button>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="items-actions">
+            <button type="button" id="add-item-btn" class="btn btn-secondary">
+              + Add Another Item
+            </button>
+          </div>
+        </fieldset>
+
+        <!-- 4. Discount and Totals -->
+        <fieldset class="form-section">
+          <legend>Discount &amp; Calculation</legend>
+
+          <div class="field">
+            <label for="discount">Discount Amount in ₦ (Optional)</label>
+            <span id="discount-hint" class="hint">Leave as 0.00 if no discount applies. Cannot exceed subtotal.</span>
+            <input
+              type="number"
+              id="discount"
+              name="discount"
+              min="0"
+              max="1000000000"
+              step="0.01"
+              inputmode="decimal"
+              placeholder="0.00"
+              value="{{ form_data.get('discount', '0.00') }}"
+              aria-describedby="discount-hint"
+              data-error="discount-error"
+              aria-invalid="{{ 'true' if 'discount' in server_errors else 'false' }}"
+            >
+            <div id="discount-error" class="error-msg">
+              <span role="img" aria-label="Error">⚠</span>
+              {{ server_errors.get('discount', 'Enter a valid non-negative discount amount.') }}
+            </div>
+          </div>
+
+          <div class="live-summary" aria-live="polite">
+            <div class="summary-row">
+              <span>Subtotal</span>
+              <strong id="live-subtotal">₦0.00</strong>
+            </div>
+            <div class="summary-row">
+              <span>Discount</span>
+              <strong id="live-discount">₦0.00</strong>
+            </div>
+            <div class="summary-row summary-total">
+              <span>Final Amount Payable</span>
+              <strong id="live-total">₦0.00</strong>
+            </div>
+          </div>
+        </fieldset>
+
+        <div class="form-actions">
+          <button type="submit" id="generate-btn" class="btn btn-primary">
+            Generate Receipt
+          </button>
+          <button type="button" id="reset-form-btn" class="btn btn-ghost">
+            Clear Form
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Right Column: Receipt Preview & Print Area -->
+    <section class="panel preview-panel" aria-labelledby="preview-heading">
+      <div class="preview-toolbar no-print">
+        <div class="preview-title-group">
+          <h2 id="preview-heading">Receipt Preview</h2>
+          <span
+            id="preview-status"
+            class="status-badge {{ 'status-verified' if receipt else 'status-draft' }}"
+            role="status"
+          >
+            {{ 'Generated & Verified' if receipt else 'Draft Preview' }}
+          </span>
+        </div>
+
+        <div class="preview-actions">
+          <button type="button" id="print-btn" class="btn btn-primary">
+            Print Receipt
+          </button>
+          <button type="button" id="pdf-btn" class="btn btn-secondary">
+            Save as PDF
+          </button>
+        </div>
+      </div>
+
+      <p id="print-tip" class="print-tip no-print">
+        Tip: Click <strong>Generate Receipt</strong> to verify totals on the server, then use <strong>Print Receipt</strong> or <strong>Save as PDF</strong> (choose "Save as PDF" as the printer destination).
+      </p>
+
+      <article id="receipt-document" class="receipt-paper" aria-label="Customer Receipt">
+        <header class="receipt-header">
+          <h3 id="pv-business-name" class="receipt-business-name">
+            {{ receipt.business.name if receipt else 'Your Business Name' }}
+          </h3>
+          <p id="pv-business-address" class="receipt-business-meta">
+            {{ receipt.business.address if receipt else 'Business address will appear here' }}
+          </p>
+          <p class="receipt-business-meta">
+            <span>Tel: </span>
+            <span id="pv-business-phone">{{ receipt.business.phone if receipt else '0800 000 0000' }}</span>
+            <span id="pv-business-email-wrap" class="{{ '' if (receipt and receipt.business.email) else 'is-hidden' }}">
+              &nbsp;|&nbsp; Email: <span id="pv-business-email">{{ receipt.business.email if receipt else '' }}</span>
+            </span>
+          </p>
+        </header>
+
+        <div class="receipt-meta-grid">
+          <div>
+            <span class="meta-label">Receipt No:</span>
+            <strong id="pv-receipt-number">{{ receipt.receipt_number if receipt else receipt_number }}</strong>
+          </div>
+          <div>
+            <span class="meta-label">Date:</span>
+            <strong id="pv-receipt-date">{{ receipt.receipt_date_formatted if receipt else default_date }}</strong>
+          </div>
+          <div class="meta-full">
+            <span class="meta-label">Customer:</span>
+            <strong id="pv-customer-name">{{ receipt.customer.name if receipt else 'Customer Name' }}</strong>
+          </div>
+        </div>
+
+        <div tabindex="0" role="region" aria-labelledby="pv-table-caption" class="receipt-table-wrap">
+          <table class="receipt-items-table">
+            <caption id="pv-table-caption" class="visually-hidden">Purchased items breakdown</caption>
+            <thead>
+              <tr>
+                <th scope="col">Description</th>
+                <th scope="col" class="num-col">Qty</th>
+                <th scope="col" class="num-col">Unit Price</th>
+                <th scope="col" class="num-col">Amount</th>
+              </tr>
+            </thead>
+            <tbody id="pv-items-body">
+              {% if receipt %}
+                {% for item in receipt['items'] %}
+                <tr>
+                  <td>{{ item.description }}</td>
+                  <td class="num-col">{{ item.quantity }}</td>
+                  <td class="num-col">{{ item.unit_price_formatted }}</td>
+                  <td class="num-col">{{ item.line_total_formatted }}</td>
+                </tr>
+                {% endfor %}
+              {% else %}
+                <tr class="empty-preview-row">
+                  <td colspan="4">Add items on the left and click Generate Receipt to preview.</td>
+                </tr>
+              {% endif %}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="receipt-totals">
+          <div class="receipt-total-row">
+            <span>Subtotal</span>
+            <span id="pv-subtotal">{{ receipt.subtotal_formatted if receipt else '₦0.00' }}</span>
+          </div>
+          <div id="pv-discount-row" class="receipt-total-row{{ '' if (receipt and receipt.has_discount) else ' is-hidden' }}">
+            <span>Discount</span>
+            <span id="pv-discount">-{{ receipt.discount_formatted if receipt else '₦0.00' }}</span>
+          </div>
+          <div class="receipt-total-row receipt-grand-total">
+            <span>Total Payable</span>
+            <strong id="pv-final-total">{{ receipt.final_total_formatted if receipt else '₦0.00' }}</strong>
+          </div>
+        </div>
+
+        <footer class="receipt-footer">
+          <p id="pv-thank-you" class="thank-you-text">
+            {{ receipt.thank_you_message if receipt else 'Thank you for your patronage!' }}
+          </p>
+          <p class="receipt-footnote">Official Customer Receipt</p>
+        </footer>
+      </article>
+    </section>
+  </main>
+
+  <template id="item-row-template">
+    <tr class="item-row">
+      <td data-label="Description">
+        <input
+          type="text"
+          name="item_description[]"
+          class="item-desc"
+          required
+          maxlength="150"
+          placeholder="e.g. Cooking Oil (5L)"
+          aria-label="Item description"
+        >
+      </td>
+      <td data-label="Qty">
+        <input
+          type="number"
+          name="item_quantity[]"
+          class="item-qty"
+          required
+          min="0.01"
+          max="1000000"
+          step="any"
+          inputmode="decimal"
+          value="1"
+          aria-label="Quantity"
+        >
+      </td>
+      <td data-label="Unit Price (₦)">
+        <input
+          type="number"
+          name="item_unit_price[]"
+          class="item-price"
+          required
+          min="0"
+          max="1000000000"
+          step="0.01"
+          inputmode="decimal"
+          placeholder="0.00"
+          aria-label="Unit price in Naira"
+        >
+      </td>
+      <td data-label="Amount (₦)" class="cell-amount">
+        <output class="row-amount">₦0.00</output>
+      </td>
+      <td data-label="Action" class="cell-action">
+        <button type="button" class="btn btn-danger-outline btn-compact remove-item-btn">
+          Remove
+        </button>
+      </td>
+    </tr>
+  </template>
+
+  <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+</body>
+</html>
